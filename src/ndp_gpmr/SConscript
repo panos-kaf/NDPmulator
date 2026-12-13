@@ -1,0 +1,9 @@
+Import('*')
+
+SimObject('NMPUnit.py', sim_objects=['NMPUnit'])
+
+Source('nmp_unit.cc')
+
+DebugFlag('NMPUnit', "For debugging the NDP device A")
+DebugFlag('NMPUnitPI', "For debugging the PI of the NDP device A")
+DebugFlag('NMPUnitMem', "For debugging the Mem interface of the NDP device A")
