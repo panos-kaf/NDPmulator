@@ -3,47 +3,46 @@
 namespace gem5
 {
 
-    void printMapOp(MapOp op)
-    {
-        switch (op)
-        {
-            case MapOp::NONE:
-                DPRINTF(NMPUnit, "MapOp: NONE\n");
-                break;
-            case MapOp::COMPARE_N_HIT:
-                DPRINTF(NMPUnit, "MapOp: COMPARE_N_HIT\n");
-                break;
-            case MapOp::COMPARE_N_COUNT:
-                DPRINTF(NMPUnit, "MapOp: COMPARE_N_COUNT\n");
-                break;
-            case MapOp::COMPARE_N_MAX:
-                DPRINTF(NMPUnit, "MapOp: COMPARE_N_MAX\n");
-                break;
-            default:
-                DPRINTF(NMPUnit, "MapOp: UNKNOWN\n");
-                break;
-        }
-    }
-    void printReduceOp(ReduceOp op)
-    {
-        switch (op)
-        {
-            case ReduceOp::NONE:
-                DPRINTF(NMPUnit, "ReduceOp: NONE\n");
-                break;
-            case ReduceOp::SUM:
-                DPRINTF(NMPUnit, "ReduceOp: SUM\n");
-                break;
-            case ReduceOp::MAX:
-                DPRINTF(NMPUnit, "ReduceOp: MAX\n");
-                break;
-            default:
-                DPRINTF(NMPUnit, "ReduceOp: UNKNOWN\n");
-                break;
-        }
-    }
+    // void printMapOp(MapOp op)
+    // {
+    //     switch (op)
+    //     {
+    //         case MapOp::NONE:
+    //             DPRINTF(NMPUnit, "MapOp: NONE\n");
+    //             break;
+    //         case MapOp::IDENTITY:
+    //             DPRINTF(NMPUnit, "MapOp: IDENTITY\n");
+    //             break;
+    //         case MapOp::ADD_CONST:
+    //             DPRINTF(NMPUnit, "MapOp: ADD_CONST\n");
+    //             break;
+    //         case MapOp::SCALE:
+    //             DPRINTF(NMPUnit, "MapOp: SCALE\n");
+    //             break;
+    //         default:
+    //             DPRINTF(NMPUnit, "MapOp: UNKNOWN\n");
+    //             break;
+    //     }
+    // }
+    // void printReduceOp(ReduceOp op)
+    // {
+    //     switch (op)
+    //     {
+    //         case ReduceOp::NONE:
+    //             DPRINTF(NMPUnit, "ReduceOp: NONE\n");
+    //             break;
+    //         case ReduceOp::SUM:
+    //             DPRINTF(NMPUnit, "ReduceOp: SUM\n");
+    //             break;
+    //         case ReduceOp::MAX:
+    //             DPRINTF(NMPUnit, "ReduceOp: MAX\n");
+    //             break;
+    //         default:
+    //             DPRINTF(NMPUnit, "ReduceOp: UNKNOWN\n");
+    //             break;
+    //     }
+    // }
 
-    
 	NMPUnit::NMPUnit(const NMPUnitParams &params) :
 	NDP(params)
 	{
@@ -51,14 +50,12 @@ namespace gem5
 	}
 
 	uint64_t
-	NMPUnit::readPI(regID rID)
+	NMPUnit::readPI(uint64_t rID)
 	{
-		switch (rID)
-		{
-        case regID::MAP_OP:
-            printMapOp(static_cast<MapOp>(pi_map_op));
-            return pi_map_op;
-            
+        regID regid = static_cast<regID>(rID);
+
+		switch (regid)
+		{            
 		case regID::STATUS_REG: 
 			DPRINTF(NMPUnitPI, "NDP device PI: r[%lu] = %lu\n", rID, pi_stat_rgst);
 			return pi_stat_rgst;
@@ -73,8 +70,10 @@ namespace gem5
 	}
 
 	void 
-	NMPUnit::writePI(regID rID, uint64_t data)
+	NMPUnit::writePI(uint64_t rID, uint64_t data)
 	{
+        regID regid = static_cast<regID>(rID);
+
 		DPRINTF(NMPUnitPI, "NMPUnit device PI: %lu -> r[%lu]\n", data, rID);
 
 		if (!pi_stat_rgst)
@@ -82,12 +81,11 @@ namespace gem5
 			panic("Tried to started workload when previous one is not finished!\n");
 		}
 
-		switch (rID)
+		switch (regid)
 		{
 		case regID::ADDR_DATA: pi_addr_data = data; break;
 	    case regID::DATA_SIZE: pi_data_size = data; break;
-	    case regID::DATA_SKEY: pi_data_skey = data; break;
-        case regID::DATA_CONST: pi_data_const = data; break;
+        case regID::DATA_PARAM: pi_data_param = data; break;
         case regID::MAP_OP: pi_map_op = data; break;
         case regID::REDUCE_OP: pi_reduce_op = data; break;
 	    case regID::START_CMD:
@@ -96,16 +94,14 @@ namespace gem5
     			"NMPUnit started processing...\n"
     			"===== pi_addr_data = %lu\n"
 	    		"===== pi_data_size = %lu\n"
-	    		"===== pi_data_skey = %lu\n"
-                "===== pi_data_const = %lu\n"
+	    		"===== pi_data_param = %lu\n"
 	    		"===== pi_map_op = %lu\n"
 	    		"===== pi_reduce_op = %lu\n"
 	    		"===== pi_stat_rgst = %lu\n"
 	    		"===== pi_last_rslt = %lu\n",
 	    		pi_addr_data,
 	    		pi_data_size,
-	    		pi_data_skey,
-                pi_data_const,
+	    		pi_data_param,
 	    		pi_map_op,
                 pi_reduce_op,
 	    		pi_stat_rgst,
@@ -130,66 +126,15 @@ namespace gem5
 		process_fsm();
 	}
 
-	uint64_t
-	NMPUnit::compare_n_hit(uint64_t *data, uint64_t size, uint64_t skey)
-	{
-	    for (int i = 0; i < size; ++i)
-	    {
-	        if (data[i] == skey)
-	        {
-	            pi_last_rslt = 1;
-
-	            return i;
-	        }
-	    }
-
-	    return size;
-	}
-
-	uint64_t
-	NMPUnit::compare_n_count(uint64_t *data, uint64_t size, uint64_t skey)
-	{
-	    uint64_t n = 0;
-
-	    for (int i = 0; i < size; ++i)
-	    {
-	        if (data[i] == skey)
-	        {
-	            n++;
-	        }
-	    }
-
-	    pi_last_rslt = n;
-	    
-	    return size;
-	}
-
-	uint64_t
-	NMPUnit::compare_n_max(uint64_t *data, uint64_t size)
-	{
-	    uint64_t max = data[0];
-	    for (int i = 1; i < size; ++i)
-	    {
-	        if (data[i] > max)
-	        {
-	            max = data[i];
-	        }
-	    }
-
-	    pi_last_rslt = max;
-
-	    return size;
-	}
-
     uint64_t
-    NMPUnit::mapOp_identity(uint64_t *data, uint64_t size)
+    NMPUnit::mapOpIdentity(uint64_t *data, uint64_t size)
     {
         pi_last_rslt = 0;
         return size;
     }
 
     uint64_t
-    NMPUnit::mapOp_add_const(uint64_t *data, uint64_t size, uint64_t constant)
+    NMPUnit::mapOpAddConst(uint64_t *data, uint64_t size, uint64_t constant)
     {
         for (int i = 0; i < size; ++i)
         {
@@ -200,7 +145,7 @@ namespace gem5
     }
 
     uint64_t
-    NMPUnit::mapOp_scale(uint64_t *data, uint64_t size, uint64_t constant)
+    NMPUnit::mapOpScale(uint64_t *data, uint64_t size, uint64_t constant)
     {
         for (int i = 0; i < size; ++i)
         {
@@ -211,7 +156,7 @@ namespace gem5
     }
 
     uint64_t
-    NMPUnit::mapOp_compare(uint64_t *data, uint64_t size, uint64_t skey)
+    NMPUnit::mapOpCompare(uint64_t *data, uint64_t size, uint64_t skey)
     {
         for (int i = 0; i < size; ++i)
         {
@@ -222,7 +167,7 @@ namespace gem5
     }
 
     uint64_t
-    NMPUnit::reduceOp_sum(uint64_t *data, uint64_t size)
+    NMPUnit::redOpSum(uint64_t *data, uint64_t size)
     {
         uint64_t sum = 0;
         for (int i = 0; i < size; ++i)
@@ -234,7 +179,7 @@ namespace gem5
     }
 
     uint64_t
-    NMPUnit::reduceOp_count(uint64_t *data, uint64_t size)
+    NMPUnit::redOpCount(uint64_t *data, uint64_t size)
     {
         uint64_t count = 0;
         for (int i = 0; i < size; ++i)
@@ -249,7 +194,7 @@ namespace gem5
     }
 
     uint64_t
-    NMPUnit::reduceOp_min(uint64_t *data, uint64_t size)
+    NMPUnit::redOpMin(uint64_t *data, uint64_t size)
     {
         uint64_t min = data[0];
         for (int i = 1; i < size; ++i)
@@ -264,7 +209,7 @@ namespace gem5
     }
 
     uint64_t
-    NMPUnit::reduceOp_max(uint64_t *data, uint64_t size)
+    NMPUnit::redOpMax(uint64_t *data, uint64_t size)
     {
         uint64_t max = data[0];
         for (int i = 1; i < size; ++i)
@@ -282,19 +227,21 @@ namespace gem5
     NMPUnit::map()
     {
         uint64_t cycles = 0;
-        switch (pi_map_op)
+
+        MapOp map_op = static_cast<MapOp>(pi_map_op);
+        switch (map_op)
 			{
 			case MapOp::IDENTITY:
                 cycles = mapOpIdentity(operands, pi_data_size);
 				break;
 			case MapOp::ADD_CONST:
-                cycles = mapOpAddConst(operands, pi_data_size, pi_data_const);
+                cycles = mapOpAddConst(operands, pi_data_size, pi_data_param);
                 break;
 			case MapOp::SCALE:
-                cycles = mapOpScale(operands, pi_data_size, pi_data_const);
+                cycles = mapOpScale(operands, pi_data_size, pi_data_param);
                 break;
             case MapOp::COMPARE:
-                cycles = mapOpCompare(operands, pi_data_size, pi_data_skey);
+                cycles = mapOpCompare(operands, pi_data_size, pi_data_param);
                 break;
 			default:
 				panic("Invalid command was issued to NMPUnit!\n");
@@ -305,8 +252,10 @@ namespace gem5
     uint64_t
     NMPUnit::reduce()
     {
+        ReduceOp reduce_op = static_cast<ReduceOp>(pi_reduce_op);
+
         uint64_t cycles = 0;
-        switch (pi_reduce_op)
+        switch (reduce_op)
             {
             case ReduceOp::NONE:
                 break;

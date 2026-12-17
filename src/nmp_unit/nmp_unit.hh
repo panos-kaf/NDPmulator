@@ -32,23 +32,12 @@ namespace gem5
     {
         ADDR_DATA = 0,
         DATA_SIZE = 1,
-        DATA_SKEY = 2,
-        DATA_CONST = 3,
-        MAP_OP = 4,
-        REDUCE_OP = 5,
-        START_CMD = 6,
-        STATUS_REG = 7,
-        LAST_RESULT = 8
-    };
-
-    struct ndp_job {
-        uint64_t input_addr;
-        uint64_t input_count;
-        uint64_t output_addr;
-        uint64_t output_capacity;
-        MapOp map_op;
-        ReduceOp reduce_op;
-        uint64_t key_or_parameter;
+        DATA_PARAM = 2,
+        MAP_OP = 3,
+        REDUCE_OP = 4,
+        START_CMD = 5,
+        STATUS_REG = 6,
+        LAST_RESULT = 7
     };
 
 	class NMPUnit : public NDP
@@ -59,14 +48,13 @@ namespace gem5
 
 		uint64_t pi_addr_data = 0;
 	    uint64_t pi_data_size = 0;
-	    uint64_t pi_data_skey = 0;
-        uint64_t pi_data_const = 0;
-
-        uint64_t pi_stat_rgst = 1;
-	    uint64_t pi_last_rslt = 0;
+	    uint64_t pi_data_param = 0;
         
         uint64_t pi_map_op = 0;
         uint64_t pi_reduce_op = 0;
+
+        uint64_t pi_stat_rgst = 1;
+	    uint64_t pi_last_rslt = 0;
 
 	    bool has_operands = false;
 	    uint64_t *operands;
@@ -84,6 +72,9 @@ namespace gem5
 	    uint64_t compare_n_hit(uint64_t *data, uint64_t size, uint64_t skey);
 		uint64_t compare_n_count(uint64_t *data, uint64_t size, uint64_t skey);
 		uint64_t compare_n_max(uint64_t *data, uint64_t size);
+
+        uint64_t map();
+        uint64_t reduce();
 
 	    void process_fsm();
 
